@@ -57,7 +57,7 @@ kbd {
 <div class="container">
     <div class="tab-title">{{ title }}</div>
     <div class="tab-url">{{ url }}</div>
-    <div class="image"><img src="qute://unloaded/image" alt=""></div>
+    {% if has_image %}<div class="image"><img src="qute://unloaded/image" alt=""></div>{% endif %}
     <div class="hint">Press <kbd>gl</kbd> to load this tab</div>
 </div>
 {% endblock %}

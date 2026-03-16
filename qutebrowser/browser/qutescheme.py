@@ -596,20 +596,25 @@ def qute_unloaded(url: QUrl) -> _HandlerRet:
     """Handler for qute://unloaded. Display info and image for an unloaded tab."""
     path = url.path()
     if path == '/image':
-        image_path = os.path.expanduser('/home/josh/w/wallpaper/amma.jpg')
+        image_path = config.val.session.unloaded_image
+        if not image_path:
+            raise NotFoundError("No unloaded image configured")
+        image_path = os.path.expanduser(image_path)
         try:
             with open(image_path, 'rb') as f:
                 data = f.read()
         except FileNotFoundError:
             raise NotFoundError(f"Image not found: {image_path}")
-        return 'image/png', data
+        mime = 'image/jpeg' if image_path.lower().endswith(('.jpg', '.jpeg')) else 'image/png'
+        return mime, data
 
     query = QUrlQuery(url)
     tab_title = query.queryItemValue('title') or 'Untitled'
     tab_url = query.queryItemValue('url') or ''
     src = jinja.render('unloaded.html',
                        title=tab_title,
-                       url=tab_url)
+                       url=tab_url,
+                       has_image=bool(config.val.session.unloaded_image))
     return 'text/html', src
 
 

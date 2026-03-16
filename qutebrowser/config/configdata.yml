@@ -130,6 +130,16 @@ session.lazy_restore:
   default: false
   desc: Load a restored tab as soon as it takes focus.
 
+session.unloaded_image:
+  type:
+    name: String
+    none_ok: true
+  default: null
+  desc: >-
+    Path to an image file to display on the qute://unloaded placeholder page.
+
+    If set to null, no image is shown.
+
 backend:
   type:
     name: String
