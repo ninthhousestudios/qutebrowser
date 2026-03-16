@@ -591,6 +591,28 @@ def qute_resource(url: QUrl) -> _HandlerRet:
     return mimetype, data
 
 
+@add_handler('unloaded')
+def qute_unloaded(url: QUrl) -> _HandlerRet:
+    """Handler for qute://unloaded. Display info and image for an unloaded tab."""
+    path = url.path()
+    if path == '/image':
+        image_path = os.path.expanduser('/home/josh/w/wallpaper/amma.jpg')
+        try:
+            with open(image_path, 'rb') as f:
+                data = f.read()
+        except FileNotFoundError:
+            raise NotFoundError(f"Image not found: {image_path}")
+        return 'image/png', data
+
+    query = QUrlQuery(url)
+    tab_title = query.queryItemValue('title') or 'Untitled'
+    tab_url = query.queryItemValue('url') or ''
+    src = jinja.render('unloaded.html',
+                       title=tab_title,
+                       url=tab_url)
+    return 'text/html', src
+
+
 @add_handler('start')
 def qute_start(_url: QUrl) -> _HandlerRet:
     """Handler for qute://start."""

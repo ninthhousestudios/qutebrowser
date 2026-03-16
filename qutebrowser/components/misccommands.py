@@ -38,12 +38,20 @@ def reloadpage(tab: Optional[apitypes.Tab],
                force: bool = False) -> None:
     """Reload the current/[count]th tab.
 
+    If the tab is unloaded, this restores it from session data.
+
     Args:
         count: The tab index to reload, or None.
         force: Bypass the page cache.
     """
     if tab is not None:
-        tab.reload(force=force)
+        if tab.data.lazy_session_data is not None:
+            from qutebrowser.misc import sessions
+            session_data = tab.data.lazy_session_data
+            tab.data.lazy_session_data = None
+            sessions.session_manager._load_tab(tab, session_data)
+        else:
+            tab.reload(force=force)
 
 
 @cmdutils.register()

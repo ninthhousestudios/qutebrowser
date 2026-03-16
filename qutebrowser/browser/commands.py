@@ -24,7 +24,7 @@ from qutebrowser.keyinput import modeman, keyutils
 from qutebrowser.utils import (message, usertypes, log, qtutils, urlutils,
                                objreg, utils, standarddir, debug)
 from qutebrowser.utils.usertypes import KeyMode
-from qutebrowser.misc import editor, guiprocess, objects
+from qutebrowser.misc import editor, guiprocess, objects, sessions
 from qutebrowser.completion.models import urlmodel, miscmodels
 from qutebrowser.mainwindow import mainwindow, windowundo
 
@@ -277,6 +277,65 @@ class CommandDispatcher:
 
         to_pin = not tab.data.pinned
         tab.set_pinned(to_pin)
+
+    @cmdutils.register(instance='command-dispatcher', scope='window',
+                       name='tab-unload')
+    @cmdutils.argument('count', value=cmdutils.Value.count)
+    def tab_unload(self, count=None):
+        """Unload the current/[count]th tab to free memory.
+
+        The tab remains in the tab bar but its page content is discarded.
+        Use :tab-load to restore it.
+
+        Args:
+            count: The tab index to unload, or None
+        """
+        tab = self._cntwidget(count)
+        if tab is None:
+            return
+        if tab.data.lazy_session_data is not None:
+            message.info("Tab is already unloaded")
+            return
+
+        session_data = sessions.session_manager.serialize_tab(tab)
+        tab.data.lazy_session_data = session_data
+
+        # Find the title and URL from the serialized history
+        tab_title = ''
+        tab_url_str = ''
+        for entry in reversed(session_data.get('history', [])):
+            if entry.get('active', False):
+                tab_title = entry.get('title', '')
+                tab_url_str = entry.get('url', '')
+                break
+
+        unloaded_url = QUrl('qute://unloaded')
+        query = QUrlQuery()
+        query.addQueryItem('title', tab_title)
+        query.addQueryItem('url', tab_url_str)
+        unloaded_url.setQuery(query)
+        tab.load_url(unloaded_url)
+        tab.title_changed.emit(tab_title)
+
+    @cmdutils.register(instance='command-dispatcher', scope='window',
+                       name='tab-load')
+    @cmdutils.argument('count', value=cmdutils.Value.count)
+    def tab_load(self, count=None):
+        """Load an unloaded tab, restoring its page content.
+
+        Args:
+            count: The tab index to load, or None
+        """
+        tab = self._cntwidget(count)
+        if tab is None:
+            return
+        if tab.data.lazy_session_data is None:
+            message.info("Tab is already loaded")
+            return
+
+        session_data = tab.data.lazy_session_data
+        tab.data.lazy_session_data = None
+        sessions.session_manager._load_tab(tab, session_data)
 
     @cmdutils.register(instance='command-dispatcher', name='open',
                        maxsplit=0, scope='window')

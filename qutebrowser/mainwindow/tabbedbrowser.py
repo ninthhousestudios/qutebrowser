@@ -907,11 +907,6 @@ class TabbedBrowser(QWidget):
         log.modes.debug("Current tab changed, focusing {!r}".format(tab))
         tab.setFocus()
 
-        if tab.data.lazy_session_data is not None:
-            session_data = tab.data.lazy_session_data
-            tab.data.lazy_session_data = None
-            sessions.session_manager._load_tab(tab, session_data)
-
         modes_to_leave = [usertypes.KeyMode.hint, usertypes.KeyMode.caret]
 
         mm_instance = modeman.instance(self._win_id)

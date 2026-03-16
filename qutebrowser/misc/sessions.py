@@ -11,7 +11,8 @@ import pathlib
 from typing import Any, Optional, Union, cast
 from collections.abc import Iterable, MutableMapping, MutableSequence
 
-from qutebrowser.qt.core import Qt, QUrl, QObject, QPoint, QTimer, QDateTime
+from qutebrowser.qt.core import (Qt, QUrl, QUrlQuery, QObject, QPoint, QTimer,
+                                 QDateTime)
 import yaml
 
 from qutebrowser.utils import (standarddir, objreg, qtutils, log, message,
@@ -263,6 +264,13 @@ class SessionManager(QObject):
                 data['history'].append(item_data)
         return data
 
+    def serialize_tab(self, tab):
+        """Serialize a live tab's state to session dict format.
+
+        Used by :tab-unload to snapshot a tab before unloading it.
+        """
+        return self._save_tab(tab, active=False)
+
     def _save_all(self, *, only_window=None, with_private=False, with_history=True):
         """Get a dict with data for all windows/tabs."""
         data: _JsonType = {'windows': []}
@@ -452,14 +460,24 @@ class SessionManager(QObject):
             is_active = tab.get('active', False)
 
             if lazy_restore and not is_active:
-                # Defer loading: store session data, set title for tab bar
+                # Defer loading: store session data, show unloaded page
                 new_tab.data.lazy_session_data = tab
+                tab_title = ''
+                tab_url = ''
                 for histentry in reversed(tab.get('history', [])):
                     if histentry.get('active', False):
-                        new_tab.title_changed.emit(histentry.get('title', ''))
+                        tab_title = histentry.get('title', '')
+                        tab_url = histentry.get('url', '')
+                        new_tab.title_changed.emit(tab_title)
                         if 'pinned' in histentry:
                             new_tab.data.pinned = histentry['pinned']
                         break
+                unloaded_url = QUrl('qute://unloaded')
+                query = QUrlQuery()
+                query.addQueryItem('title', tab_title)
+                query.addQueryItem('url', tab_url)
+                unloaded_url.setQuery(query)
+                new_tab.load_url(unloaded_url)
             else:
                 self._load_tab(new_tab, tab)
 
@@ -467,7 +485,10 @@ class SessionManager(QObject):
                 tab_to_focus = i
             if new_tab.data.pinned:
                 new_tab.set_pinned(True)
-        if tab_to_focus is not None:
+        if lazy_restore:
+            # Always focus the first tab on restore
+            tabbed_browser.widget.setCurrentIndex(0)
+        elif tab_to_focus is not None:
             tabbed_browser.widget.setCurrentIndex(tab_to_focus)
 
         window.show()

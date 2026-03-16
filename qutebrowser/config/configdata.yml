@@ -3788,7 +3788,8 @@ bindings.default:
       "]]": navigate next
       "{{": navigate prev -t
       "}}": navigate next -t
-      gu: navigate up
+      gu: tab-unload
+      gl: tab-load
       gU: navigate up -t
       <Ctrl-A>: navigate increment
       <Ctrl-X>: navigate decrement
