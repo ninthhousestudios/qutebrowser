@@ -718,6 +718,9 @@ class WebKitHistory(browsertab.AbstractHistory):
     def forward_items(self):
         return self._history.forwardItems(self._history.count())
 
+    def clear(self):
+        self._history.clear()
+
 
 class WebKitElements(browsertab.AbstractElements):
 

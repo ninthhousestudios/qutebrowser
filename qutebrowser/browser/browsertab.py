@@ -772,6 +772,10 @@ class AbstractHistory:
     def forward_items(self) -> list[Any]:
         raise NotImplementedError
 
+    def clear(self) -> None:
+        """Clear all back/forward entries, keeping only the current page."""
+        raise NotImplementedError
+
 
 class AbstractElements:
 

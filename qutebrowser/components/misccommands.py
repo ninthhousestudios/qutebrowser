@@ -47,9 +47,11 @@ def reloadpage(tab: Optional[apitypes.Tab],
     if tab is not None:
         if tab.data.lazy_session_data is not None:
             from qutebrowser.misc import sessions
+            from qutebrowser.browser.commands import _clear_history_after_load
             session_data = tab.data.lazy_session_data
             tab.data.lazy_session_data = None
             sessions.session_manager._load_tab(tab, session_data)
+            _clear_history_after_load(tab)
         else:
             tab.reload(force=force)
 

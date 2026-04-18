@@ -29,6 +29,22 @@ from qutebrowser.completion.models import urlmodel, miscmodels
 from qutebrowser.mainwindow import mainwindow, windowundo
 
 
+def _clear_history_after_load(tab):
+    """Drop accumulated back/forward entries once the pending load finishes.
+
+    Qt WebEngine's load_items can't restore multi-entry history — it just
+    navigates to the active URL — so every :tab-unload / :tab-load appends
+    rather than replaces. Clearing after load keeps only the current page.
+    """
+    def _on_load_finished(_ok):
+        try:
+            tab.load_finished.disconnect(_on_load_finished)
+        except TypeError:
+            pass
+        tab.history.clear()
+    tab.load_finished.connect(_on_load_finished)
+
+
 class CommandDispatcher:
 
     """Command dispatcher for TabbedBrowser.
@@ -315,6 +331,7 @@ class CommandDispatcher:
         query.addQueryItem('url', tab_url_str)
         unloaded_url.setQuery(query)
         tab.load_url(unloaded_url)
+        _clear_history_after_load(tab)
         tab.title_changed.emit(tab_title)
 
     @cmdutils.register(instance='command-dispatcher', scope='window',
@@ -336,6 +353,7 @@ class CommandDispatcher:
         session_data = tab.data.lazy_session_data
         tab.data.lazy_session_data = None
         sessions.session_manager._load_tab(tab, session_data)
+        _clear_history_after_load(tab)
 
     @cmdutils.register(instance='command-dispatcher', name='open',
                        maxsplit=0, scope='window')
