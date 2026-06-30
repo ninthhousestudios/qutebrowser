@@ -18,11 +18,19 @@ from qutebrowser.qt.core import Qt, QUrl, QEvent, QUrlQuery
 from qutebrowser.commands import userscripts, runners
 from qutebrowser.api import cmdutils
 from qutebrowser.config import config, configdata
-from qutebrowser.browser import (urlmarks, browsertab, navigate, webelem,
-                                 downloads)
+from qutebrowser.browser import urlmarks, browsertab, navigate, webelem, downloads
 from qutebrowser.keyinput import modeman, keyutils
-from qutebrowser.utils import (message, usertypes, log, qtutils, urlutils,
-                               objreg, utils, standarddir, debug)
+from qutebrowser.utils import (
+    message,
+    usertypes,
+    log,
+    qtutils,
+    urlutils,
+    objreg,
+    utils,
+    standarddir,
+    debug,
+)
 from qutebrowser.utils.usertypes import KeyMode
 from qutebrowser.misc import editor, guiprocess, objects, sessions
 from qutebrowser.completion.models import urlmodel, miscmodels
@@ -36,17 +44,18 @@ def _clear_history_after_load(tab):
     navigates to the active URL — so every :tab-unload / :tab-load appends
     rather than replaces. Clearing after load keeps only the current page.
     """
+
     def _on_load_finished(_ok):
         try:
             tab.load_finished.disconnect(_on_load_finished)
         except TypeError:
             pass
         tab.history.clear()
+
     tab.load_finished.connect(_on_load_finished)
 
 
 class CommandDispatcher:
-
     """Command dispatcher for TabbedBrowser.
 
     Contains all commands which are related to the current tab.
@@ -70,9 +79,10 @@ class CommandDispatcher:
     def _new_tabbed_browser(self, private):
         """Get a tabbed-browser from a new window."""
         args = objects.qapp.arguments()
-        if private and '--single-process' in args:
-            raise cmdutils.CommandError("Private windows are unavailable with "
-                                        "the single-process process model.")
+        if private and "--single-process" in args:
+            raise cmdutils.CommandError(
+                "Private windows are unavailable with the single-process process model."
+            )
 
         return mainwindow.MainWindow(private=private).tabbed_browser
 
@@ -82,7 +92,7 @@ class CommandDispatcher:
 
     def _set_current_index(self, idx):
         """Convenience method to set the current widget index."""
-        cmdutils.check_overflow(idx, 'int')
+        cmdutils.check_overflow(idx, "int")
         self._tabbed_browser.widget.setCurrentIndex(idx)
 
     def _current_index(self):
@@ -135,7 +145,7 @@ class CommandDispatcher:
         """
         urlutils.raise_cmdexc_if_invalid(url)
         tabbed_browser = self._tabbed_browser
-        cmdutils.check_exclusive((tab, background, window, private or False), 'tbwp')
+        cmdutils.check_exclusive((tab, background, window, private or False), "tbwp")
         if window and private is None:
             private = self._tabbed_browser.is_private
 
@@ -166,7 +176,7 @@ class CommandDispatcher:
         if count is None:
             return self._tabbed_browser.widget.currentWidget()
         elif 1 <= count <= self._count():
-            cmdutils.check_overflow(count + 1, 'int')
+            cmdutils.check_overflow(count + 1, "int")
             return self._tabbed_browser.widget.widget(count - 1)
         else:
             return None
@@ -184,8 +194,7 @@ class CommandDispatcher:
             elif mode == "stack-next":
                 tab = tab_deque.next(cur_tab)
             else:
-                raise utils.Unreachable(
-                    "Missing implementation for stack mode!")
+                raise utils.Unreachable("Missing implementation for stack mode!")
         except IndexError:
             if not show_error:
                 return
@@ -209,7 +218,7 @@ class CommandDispatcher:
             QTabBar.SelectionBehavior.SelectLeftTab, QTabBar.SelectionBehavior.SelectRightTab, or None if no change
             should be made.
         """
-        cmdutils.check_exclusive((prev, next_, opposite), 'pno')
+        cmdutils.check_exclusive((prev, next_, opposite), "pno")
         if prev:
             return QTabBar.SelectionBehavior.SelectLeftTab
         elif next_:
@@ -223,10 +232,12 @@ class CommandDispatcher:
             elif conf_selection == QTabBar.SelectionBehavior.SelectPreviousTab:
                 raise cmdutils.CommandError(
                     "-o is not supported with 'tabs.select_on_remove' set to "
-                    "'last-used'!")
+                    "'last-used'!"
+                )
             else:  # pragma: no cover
-                raise ValueError("Invalid select_on_remove value "
-                                 "{!r}!".format(conf_selection))
+                raise ValueError(
+                    "Invalid select_on_remove value {!r}!".format(conf_selection)
+                )
         return None
 
     def _tab_close(self, tab, prev=False, next_=False, opposite=False):
@@ -241,8 +252,7 @@ class CommandDispatcher:
             count: The tab index to close, or None
         """
         tabbar = self._tabbed_browser.widget.tabBar()
-        selection_override = self._get_selection_override(prev, next_,
-                                                          opposite)
+        selection_override = self._get_selection_override(prev, next_, opposite)
 
         if selection_override is None:
             self._tabbed_browser.close_tab(tab)
@@ -252,10 +262,11 @@ class CommandDispatcher:
             self._tabbed_browser.close_tab(tab)
             tabbar.setSelectionBehaviorOnRemove(old_selection_behavior)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
-    @cmdutils.argument('count', value=cmdutils.Value.count)
-    def tab_close(self, prev=False, next_=False, opposite=False,
-                  force=False, count=None):
+    @cmdutils.register(instance="command-dispatcher", scope="window")
+    @cmdutils.argument("count", value=cmdutils.Value.count)
+    def tab_close(
+        self, prev=False, next_=False, opposite=False, force=False, count=None
+    ):
         """Close the current/[count]th tab.
 
         Args:
@@ -269,14 +280,12 @@ class CommandDispatcher:
         tab = self._cntwidget(count)
         if tab is None:
             return
-        close = functools.partial(self._tab_close, tab, prev,
-                                  next_, opposite)
+        close = functools.partial(self._tab_close, tab, prev, next_, opposite)
 
         self._tabbed_browser.tab_close_prompt_if_pinned(tab, force, close)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window',
-                       name='tab-pin')
-    @cmdutils.argument('count', value=cmdutils.Value.count)
+    @cmdutils.register(instance="command-dispatcher", scope="window", name="tab-pin")
+    @cmdutils.argument("count", value=cmdutils.Value.count)
     def tab_pin(self, count=None):
         """Pin/Unpin the current/[count]th tab.
 
@@ -294,9 +303,8 @@ class CommandDispatcher:
         to_pin = not tab.data.pinned
         tab.set_pinned(to_pin)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window',
-                       name='tab-unload')
-    @cmdutils.argument('count', value=cmdutils.Value.count)
+    @cmdutils.register(instance="command-dispatcher", scope="window", name="tab-unload")
+    @cmdutils.argument("count", value=cmdutils.Value.count)
     def tab_unload(self, count=None):
         """Unload the current/[count]th tab to free memory.
 
@@ -317,26 +325,27 @@ class CommandDispatcher:
         tab.data.lazy_session_data = session_data
 
         # Find the title and URL from the serialized history
-        tab_title = ''
-        tab_url_str = ''
-        for entry in reversed(session_data.get('history', [])):
-            if entry.get('active', False):
-                tab_title = entry.get('title', '')
-                tab_url_str = entry.get('url', '')
+        tab_title = ""
+        tab_url_str = ""
+        for entry in reversed(session_data.get("history", [])):
+            if entry.get("active", False):
+                tab_title = entry.get("title", "")
+                tab_url_str = entry.get("original-url", "") or entry.get("url", "")
+                if tab_url_str.startswith("data:"):
+                    tab_url_str = ""
                 break
 
-        unloaded_url = QUrl('qute://unloaded')
+        unloaded_url = QUrl("qute://unloaded")
         query = QUrlQuery()
-        query.addQueryItem('title', tab_title)
-        query.addQueryItem('url', tab_url_str)
+        query.addQueryItem("title", tab_title)
+        query.addQueryItem("url", tab_url_str)
         unloaded_url.setQuery(query)
         tab.load_url(unloaded_url)
         _clear_history_after_load(tab)
         tab.title_changed.emit(tab_title)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window',
-                       name='tab-load')
-    @cmdutils.argument('count', value=cmdutils.Value.count)
+    @cmdutils.register(instance="command-dispatcher", scope="window", name="tab-load")
+    @cmdutils.argument("count", value=cmdutils.Value.count)
     def tab_load(self, count=None):
         """Load an unloaded tab, restoring its page content.
 
@@ -355,13 +364,22 @@ class CommandDispatcher:
         sessions.session_manager._load_tab(tab, session_data)
         _clear_history_after_load(tab)
 
-    @cmdutils.register(instance='command-dispatcher', name='open',
-                       maxsplit=0, scope='window')
-    @cmdutils.argument('url', completion=urlmodel.url)
-    @cmdutils.argument('count', value=cmdutils.Value.count)
-    def openurl(self, url=None, related=False,
-                bg=False, tab=False, window=False, count=None, secure=False,
-                private=False):
+    @cmdutils.register(
+        instance="command-dispatcher", name="open", maxsplit=0, scope="window"
+    )
+    @cmdutils.argument("url", completion=urlmodel.url)
+    @cmdutils.argument("count", value=cmdutils.Value.count)
+    def openurl(
+        self,
+        url=None,
+        related=False,
+        bg=False,
+        tab=False,
+        window=False,
+        count=None,
+        secure=False,
+        private=False,
+    ):
         """Open a URL in the current/[count]th tab.
 
         If the URL contains newlines, each line gets opened in its own tab.
@@ -383,16 +401,15 @@ class CommandDispatcher:
             urls = self._parse_url_input(url)
 
         for i, cur_url in enumerate(urls):
-            if secure and cur_url.scheme() == 'http':
-                cur_url.setScheme('https')
+            if secure and cur_url.scheme() == "http":
+                cur_url.setScheme("https")
 
             if not window and i > 0:
                 tab = False
                 bg = True
 
             if tab or bg or window or private:
-                self._open(cur_url, tab, bg, window, related=related,
-                           private=private)
+                self._open(cur_url, tab, bg, window, related=related, private=private)
             else:
                 curtab = self._cntwidget(count)
                 if curtab is None:
@@ -422,7 +439,7 @@ class CommandDispatcher:
             A URL that can be opened.
         """
         try:
-            return objreg.get('quickmark-manager').get(url)
+            return objreg.get("quickmark-manager").get(url)
         except urlmarks.Error:
             try:
                 return urlutils.fuzzy_url(url, force_search=force_search)
@@ -446,10 +463,12 @@ class CommandDispatcher:
             return
 
         force_search = False
-        urllist = [u for u in url.split('\n') if u.strip()]
-        if (len(urllist) > 1 and not urlutils.is_url(urllist[0]) and
-                urlutils.get_path_if_valid(urllist[0], check_exists=True)
-                is None):
+        urllist = [u for u in url.split("\n") if u.strip()]
+        if (
+            len(urllist) > 1
+            and not urlutils.is_url(urllist[0])
+            and urlutils.get_path_if_valid(urllist[0], check_exists=True) is None
+        ):
             urllist = [url]
             force_search = True
         for cur_url in urllist:
@@ -457,7 +476,7 @@ class CommandDispatcher:
             if parsed is not None:
                 yield parsed
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
+    @cmdutils.register(instance="command-dispatcher", scope="window")
     def tab_clone(self, bg=False, window=False, private=False):
         """Duplicate the current tab.
 
@@ -469,10 +488,9 @@ class CommandDispatcher:
         Return:
             The new QWebView.
         """
-        cmdutils.check_exclusive((bg, window, private), 'bwp')
+        cmdutils.check_exclusive((bg, window, private), "bwp")
         curtab = self._current_widget()
-        cur_title = self._tabbed_browser.widget.page_title(
-            self._current_index())
+        cur_title = self._tabbed_browser.widget.page_title(self._current_index())
         try:
             history = curtab.history.private_api.serialize()
         except browsertab.WebTabError as e:
@@ -480,7 +498,8 @@ class CommandDispatcher:
 
         if window or private:
             new_tabbed_browser = self._new_tabbed_browser(
-                private=self._tabbed_browser.is_private or private)
+                private=self._tabbed_browser.is_private or private
+            )
         else:
             new_tabbed_browser = self._tabbed_browser
 
@@ -489,8 +508,9 @@ class CommandDispatcher:
 
         # The new tab could be in a new tabbed_browser (e.g. because of
         # tabs.tabs_are_windows being set)
-        new_tabbed_browser = objreg.get('tabbed-browser', scope='window',
-                                        window=newtab.win_id)
+        new_tabbed_browser = objreg.get(
+            "tabbed-browser", scope="window", window=newtab.win_id
+        )
         idx = new_tabbed_browser.widget.indexOf(newtab)
 
         new_tabbed_browser.widget.set_page_title(idx, cur_title)
@@ -506,9 +526,8 @@ class CommandDispatcher:
         newtab.set_pinned(curtab.data.pinned)
         return newtab
 
-    @cmdutils.register(instance='command-dispatcher', scope='window',
-                       maxsplit=0)
-    @cmdutils.argument('index', completion=miscmodels.other_tabs)
+    @cmdutils.register(instance="command-dispatcher", scope="window", maxsplit=0)
+    @cmdutils.argument("index", completion=miscmodels.other_tabs)
     def tab_take(self, index, keep=False):
         """Take a tab from another window.
 
@@ -518,24 +537,27 @@ class CommandDispatcher:
             keep: If given, keep the old tab around.
         """
         if config.val.tabs.tabs_are_windows:
-            raise cmdutils.CommandError("Can't take tabs when using "
-                                        "windows as tabs")
+            raise cmdutils.CommandError("Can't take tabs when using windows as tabs")
 
         tabbed_browser, tab = self._resolve_tab_index(index)
 
         if tabbed_browser is self._tabbed_browser:
-            raise cmdutils.CommandError("Can't take a tab from the same "
-                                        "window")
+            raise cmdutils.CommandError("Can't take a tab from the same window")
 
         self._open(tab.url(), tab=True)
         if not keep:
             tabbed_browser.close_tab(tab, add_undo=False, transfer=True)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
-    @cmdutils.argument('win_id', completion=miscmodels.window)
-    @cmdutils.argument('count', value=cmdutils.Value.count)
-    def tab_give(self, win_id: int = None, keep: bool = False,
-                 count: int = None, private: bool = False) -> None:
+    @cmdutils.register(instance="command-dispatcher", scope="window")
+    @cmdutils.argument("win_id", completion=miscmodels.window)
+    @cmdutils.argument("count", value=cmdutils.Value.count)
+    def tab_give(
+        self,
+        win_id: int = None,
+        keep: bool = False,
+        count: int = None,
+        private: bool = False,
+    ) -> None:
         """Give the current tab to a new or existing window if win_id given.
 
         If no win_id is given, the tab will get detached into a new window.
@@ -547,8 +569,7 @@ class CommandDispatcher:
             private: If the tab should be detached into a private instance.
         """
         if config.val.tabs.tabs_are_windows:
-            raise cmdutils.CommandError("Can't give tabs when using "
-                                        "windows as tabs")
+            raise cmdutils.CommandError("Can't give tabs when using windows as tabs")
 
         if count is not None:
             win_id = count - 1
@@ -558,33 +579,37 @@ class CommandDispatcher:
 
         if win_id is None:
             if self._count() < 2 and not keep:
-                raise cmdutils.CommandError("Cannot detach from a window with "
-                                            "only one tab")
+                raise cmdutils.CommandError(
+                    "Cannot detach from a window with only one tab"
+                )
 
             tabbed_browser = self._new_tabbed_browser(
-                private=private or self._tabbed_browser.is_private)
+                private=private or self._tabbed_browser.is_private
+            )
         else:
             if win_id not in objreg.window_registry:
                 raise cmdutils.CommandError(
-                    "There's no window with id {}!".format(win_id))
+                    "There's no window with id {}!".format(win_id)
+                )
 
-            tabbed_browser = objreg.get('tabbed-browser', scope='window',
-                                        window=win_id)
+            tabbed_browser = objreg.get("tabbed-browser", scope="window", window=win_id)
 
             if private and not tabbed_browser.is_private:
                 raise cmdutils.CommandError(
-                    "The window with id {} is not private".format(win_id))
+                    "The window with id {} is not private".format(win_id)
+                )
 
         tabbed_browser.tabopen(self._current_url())
         tabbed_browser.window().show()
 
         if not keep:
-            self._tabbed_browser.close_tab(self._current_widget(),
-                                           add_undo=False,
-                                           transfer=True)
+            self._tabbed_browser.close_tab(
+                self._current_widget(), add_undo=False, transfer=True
+            )
 
     def _back_forward(
-        self, *,
+        self,
+        *,
         tab: bool,
         bg: bool,
         window: bool,
@@ -628,12 +653,18 @@ class CommandDispatcher:
         except browsertab.WebTabError as e:
             raise cmdutils.CommandError(e)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
-    @cmdutils.argument('count', value=cmdutils.Value.count)
-    @cmdutils.argument('index', completion=miscmodels.back)
-    def back(self, tab: bool = False, bg: bool = False,
-             window: bool = False, count: int = None,
-             index: int = None, quiet: bool = False) -> None:
+    @cmdutils.register(instance="command-dispatcher", scope="window")
+    @cmdutils.argument("count", value=cmdutils.Value.count)
+    @cmdutils.argument("index", completion=miscmodels.back)
+    def back(
+        self,
+        tab: bool = False,
+        bg: bool = False,
+        window: bool = False,
+        count: int = None,
+        index: int = None,
+        quiet: bool = False,
+    ) -> None:
         """Go back in the history of the current tab.
 
         Args:
@@ -654,12 +685,18 @@ class CommandDispatcher:
             quiet=quiet,
         )
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
-    @cmdutils.argument('count', value=cmdutils.Value.count)
-    @cmdutils.argument('index', completion=miscmodels.forward)
-    def forward(self, tab: bool = False, bg: bool = False,
-                window: bool = False, count: int = None,
-                index: int = None, quiet: bool = False) -> None:
+    @cmdutils.register(instance="command-dispatcher", scope="window")
+    @cmdutils.argument("count", value=cmdutils.Value.count)
+    @cmdutils.argument("index", completion=miscmodels.forward)
+    def forward(
+        self,
+        tab: bool = False,
+        bg: bool = False,
+        window: bool = False,
+        count: int = None,
+        index: int = None,
+        quiet: bool = False,
+    ) -> None:
         """Go forward in the history of the current tab.
 
         Args:
@@ -680,12 +717,19 @@ class CommandDispatcher:
             quiet=quiet,
         )
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
-    @cmdutils.argument('where', choices=['prev', 'next', 'up', 'increment',
-                                         'decrement', 'strip'])
-    @cmdutils.argument('count', value=cmdutils.Value.count)
-    def navigate(self, where: str, tab: bool = False, bg: bool = False,
-                 window: bool = False, count: int = 1) -> None:
+    @cmdutils.register(instance="command-dispatcher", scope="window")
+    @cmdutils.argument(
+        "where", choices=["prev", "next", "up", "increment", "decrement", "strip"]
+    )
+    @cmdutils.argument("count", value=cmdutils.Value.count)
+    def navigate(
+        self,
+        where: str,
+        tab: bool = False,
+        bg: bool = False,
+        window: bool = False,
+        count: int = 1,
+    ) -> None:
         """Open typical prev/next links or navigate using the URL path.
 
         This tries to automatically click on typical _Previous Page_ or
@@ -715,42 +759,55 @@ class CommandDispatcher:
             count: For `increment` and `decrement`, the number to change the
                    URL by. For `up`, the number of levels to go up in the URL.
         """
-        cmdutils.check_exclusive((tab, bg, window), 'tbw')
+        cmdutils.check_exclusive((tab, bg, window), "tbw")
         widget = self._current_widget()
         url = self._current_url()
 
         handlers: dict[str, Callable[..., QUrl]] = {
-            'prev': functools.partial(navigate.prevnext, prev=True),
-            'next': functools.partial(navigate.prevnext, prev=False),
-            'up': navigate.path_up,
-            'strip': navigate.strip,
-            'decrement': functools.partial(navigate.incdec, inc_or_dec='decrement'),
-            'increment': functools.partial(navigate.incdec, inc_or_dec='increment'),
+            "prev": functools.partial(navigate.prevnext, prev=True),
+            "next": functools.partial(navigate.prevnext, prev=False),
+            "up": navigate.path_up,
+            "strip": navigate.strip,
+            "decrement": functools.partial(navigate.incdec, inc_or_dec="decrement"),
+            "increment": functools.partial(navigate.incdec, inc_or_dec="increment"),
         }
 
         try:
-            if where in ['prev', 'next']:
+            if where in ["prev", "next"]:
                 handler = handlers[where]
-                handler(browsertab=widget, win_id=self._win_id, baseurl=url,
-                        tab=tab, background=bg, window=window)
-            elif where in ['up', 'increment', 'decrement', 'strip']:
+                handler(
+                    browsertab=widget,
+                    win_id=self._win_id,
+                    baseurl=url,
+                    tab=tab,
+                    background=bg,
+                    window=window,
+                )
+            elif where in ["up", "increment", "decrement", "strip"]:
                 new_url = handlers[where](url, count)
                 self._open(new_url, tab, bg, window, related=True)
             else:  # pragma: no cover
-                raise ValueError("Got called with invalid value {} for "
-                                 "`where'.".format(where))
+                raise ValueError(
+                    "Got called with invalid value {} for `where'.".format(where)
+                )
         except navigate.Error as e:
             raise cmdutils.CommandError(e)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
-    @cmdutils.argument('count', value=cmdutils.Value.count)
-    @cmdutils.argument('top_navigate', metavar='ACTION',
-                       choices=('prev', 'decrement'))
-    @cmdutils.argument('bottom_navigate', metavar='ACTION',
-                       choices=('next', 'increment'))
-    def scroll_page(self, x: float, y: float, *,
-                    top_navigate: str = None, bottom_navigate: str = None,
-                    count: int = 1) -> None:
+    @cmdutils.register(instance="command-dispatcher", scope="window")
+    @cmdutils.argument("count", value=cmdutils.Value.count)
+    @cmdutils.argument("top_navigate", metavar="ACTION", choices=("prev", "decrement"))
+    @cmdutils.argument(
+        "bottom_navigate", metavar="ACTION", choices=("next", "increment")
+    )
+    def scroll_page(
+        self,
+        x: float,
+        y: float,
+        *,
+        top_navigate: str = None,
+        bottom_navigate: str = None,
+        count: int = 1,
+    ) -> None:
         """Scroll the frame page-wise.
 
         Args:
@@ -778,14 +835,14 @@ class CommandDispatcher:
             tab.scroller.delta_page(count * x, count * y)
         except OverflowError:
             raise cmdutils.CommandError(
-                "Numeric argument is too large for internal int "
-                "representation.")
+                "Numeric argument is too large for internal int representation."
+            )
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
-    @cmdutils.argument('what', choices=['selection', 'url', 'pretty-url',
-                                        'title', 'domain', 'inline'])
-    def yank(self, what='url', inline=None,
-             sel=False, keep=False, quiet=False):
+    @cmdutils.register(instance="command-dispatcher", scope="window")
+    @cmdutils.argument(
+        "what", choices=["selection", "url", "pretty-url", "title", "domain", "inline"]
+    )
+    def yank(self, what="url", inline=None, sel=False, keep=False, quiet=False):
         """Yank (copy) something to the clipboard or primary selection.
 
         Args:
@@ -804,22 +861,25 @@ class CommandDispatcher:
             inline: A block of text, to be yanked if 'what'
                 is inline and ignored otherwise.
         """
-        if what == 'inline':
+        if what == "inline":
             s = inline
-            what = 'inline block'
-        elif what == 'title':
+            what = "inline block"
+        elif what == "title":
             s = self._tabbed_browser.widget.page_title(self._current_index())
-        elif what == 'domain':
+        elif what == "domain":
             port = self._current_url().port()
-            s = '{}://{}{}'.format(self._current_url().scheme(),
-                                   self._current_url().host(),
-                                   ':' + str(port) if port > -1 else '')
-        elif what in ['url', 'pretty-url']:
+            s = "{}://{}{}".format(
+                self._current_url().scheme(),
+                self._current_url().host(),
+                ":" + str(port) if port > -1 else "",
+            )
+        elif what in ["url", "pretty-url"]:
             url = self._current_url()
-            pretty = what == 'pretty-url'
+            pretty = what == "pretty-url"
             s = urlutils.get_url_yank_text(url, pretty=pretty)
-            what = 'URL'  # For printing
-        elif what == 'selection':
+            what = "URL"  # For printing
+        elif what == "selection":
+
             def _selection_callback(s):
                 if not s and not quiet:
                     message.info("Nothing to yank")
@@ -842,22 +902,25 @@ class CommandDispatcher:
             target = "clipboard"
 
         utils.set_clipboard(s, selection=sel)
-        if what != 'selection':
+        if what != "selection":
             if not quiet:
                 message.info("Yanked {} to {}: {}".format(what, target, s))
         else:
             if not quiet:
-                message.info("{} {} yanked to {}".format(
-                    len(s), "char" if len(s) == 1 else "chars", target))
+                message.info(
+                    "{} {} yanked to {}".format(
+                        len(s), "char" if len(s) == 1 else "chars", target
+                    )
+                )
             if not keep:
-                modeman.leave(self._win_id, KeyMode.caret, "yank selected",
-                              maybe=True)
+                modeman.leave(self._win_id, KeyMode.caret, "yank selected", maybe=True)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
-    @cmdutils.argument('pinned', choices=['prompt', 'close', 'keep'], flag='P',
-                       metavar='behavior')
-    @cmdutils.argument('force', hide=True)
-    def tab_only(self, *, prev=False, next_=False, pinned='prompt', force=False):
+    @cmdutils.register(instance="command-dispatcher", scope="window")
+    @cmdutils.argument(
+        "pinned", choices=["prompt", "close", "keep"], flag="P", metavar="behavior"
+    )
+    @cmdutils.argument("force", hide=True)
+    def tab_only(self, *, prev=False, next_=False, pinned="prompt", force=False):
         """Close all tabs except for the current one.
 
         Args:
@@ -867,46 +930,45 @@ class CommandDispatcher:
                     Valid values: prompt, close, keep.
             force: Avoid confirmation for pinned tabs.
         """
-        cmdutils.check_exclusive((prev, next_), 'pn')
+        cmdutils.check_exclusive((prev, next_), "pn")
         cur_idx = self._tabbed_browser.widget.currentIndex()
         if cur_idx == -1:
             raise cmdutils.CommandError("Failed to get current tab for :tab-only")
 
         def _to_close(i):
             """Helper method to check if a tab should be closed or not."""
-            return not (i == cur_idx or
-                        (prev and i < cur_idx) or
-                        (next_ and i > cur_idx))
+            return not (
+                i == cur_idx or (prev and i < cur_idx) or (next_ and i > cur_idx)
+            )
 
         if force:
             message.warning("--force is deprecated, use --pinned close instead.")
-            pinned = 'close'
+            pinned = "close"
 
         # close as many tabs as we can
         first_tab = True
         pinned_tabs_cleanup = False
         for i, tab in enumerate(self._tabbed_browser.widgets()):
             if _to_close(i):
-                if pinned == 'close' or not tab.data.pinned:
+                if pinned == "close" or not tab.data.pinned:
                     self._tabbed_browser.close_tab(tab, new_undo=first_tab)
                     first_tab = False
                 else:
                     pinned_tabs_cleanup = tab
 
         # Check to see if we would like to close any pinned tabs
-        if pinned_tabs_cleanup and pinned == 'prompt':
+        if pinned_tabs_cleanup and pinned == "prompt":
             self._tabbed_browser.tab_close_prompt_if_pinned(
                 pinned_tabs_cleanup,
-                pinned == 'close',
-                lambda: self.tab_only(
-                    prev=prev, next_=next_, pinned='close'),
-                text="Are you sure you want to close pinned tabs?")
+                pinned == "close",
+                lambda: self.tab_only(prev=prev, next_=next_, pinned="close"),
+                text="Are you sure you want to close pinned tabs?",
+            )
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
-    @cmdutils.argument('count', value=cmdutils.Value.count)
-    @cmdutils.argument('depth', completion=miscmodels.undo)
-    def undo(self, window: bool = False,
-             count: int = None, depth: int = None) -> None:
+    @cmdutils.register(instance="command-dispatcher", scope="window")
+    @cmdutils.argument("count", value=cmdutils.Value.count)
+    @cmdutils.argument("depth", completion=miscmodels.undo)
+    def undo(self, window: bool = False, count: int = None, depth: int = None) -> None:
         """Re-open the last closed tab(s) or window.
 
         Args:
@@ -923,8 +985,7 @@ class CommandDispatcher:
             depth = 1
 
         if window and has_depth:
-            raise cmdutils.CommandError(
-                ":undo --window does not support a count/depth")
+            raise cmdutils.CommandError(":undo --window does not support a count/depth")
 
         try:
             if window:
@@ -937,8 +998,8 @@ class CommandDispatcher:
                 msg += " (use :undo --window to reopen a closed window)"
             raise cmdutils.CommandError(msg)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
-    @cmdutils.argument('count', value=cmdutils.Value.count)
+    @cmdutils.register(instance="command-dispatcher", scope="window")
+    @cmdutils.argument("count", value=cmdutils.Value.count)
     def tab_prev(self, count=1):
         """Switch to the previous tab, or switch [count] tabs back.
 
@@ -953,8 +1014,8 @@ class CommandDispatcher:
         else:
             log.webview.debug("First tab")
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
-    @cmdutils.argument('count', value=cmdutils.Value.count)
+    @cmdutils.register(instance="command-dispatcher", scope="window")
+    @cmdutils.argument("count", value=cmdutils.Value.count)
     def tab_next(self, count=1):
         """Switch to the next tab, or switch [count] tabs forward.
 
@@ -976,7 +1037,7 @@ class CommandDispatcher:
             index: The [win_id/]index of the tab to be selected. Or a substring
                    in which case the closest match will be focused.
         """
-        index_parts = index.split('/', 1)
+        index_parts = index.split("/", 1)
 
         try:
             for part in index_parts:
@@ -986,10 +1047,9 @@ class CommandDispatcher:
             model.set_pattern(index)
             if model.count() > 0:
                 index = model.data(model.first_item())
-                index_parts = index.split('/', 1)
+                index_parts = index.split("/", 1)
             else:
-                raise cmdutils.CommandError(
-                    "No matching tab for: {}".format(index))
+                raise cmdutils.CommandError("No matching tab for: {}".format(index))
 
         if len(index_parts) == 2:
             win_id = int(index_parts[0])
@@ -1000,28 +1060,25 @@ class CommandDispatcher:
             if active_win is None:
                 # Not sure how you enter a command without an active window...
                 raise cmdutils.CommandError(
-                    "No window specified and couldn't find active window!")
+                    "No window specified and couldn't find active window!"
+                )
             assert isinstance(active_win, mainwindow.MainWindow), active_win
             win_id = active_win.win_id
         else:
             raise utils.Unreachable(index_parts)
 
         if win_id not in objreg.window_registry:
-            raise cmdutils.CommandError(
-                "There's no window with id {}!".format(win_id))
+            raise cmdutils.CommandError("There's no window with id {}!".format(win_id))
 
-        tabbed_browser = objreg.get('tabbed-browser', scope='window',
-                                    window=win_id)
+        tabbed_browser = objreg.get("tabbed-browser", scope="window", window=win_id)
         if not 0 < idx <= tabbed_browser.widget.count():
-            raise cmdutils.CommandError(
-                "There's no tab with index {}!".format(idx))
+            raise cmdutils.CommandError("There's no tab with index {}!".format(idx))
 
-        return (tabbed_browser, tabbed_browser.widget.widget(idx-1))
+        return (tabbed_browser, tabbed_browser.widget.widget(idx - 1))
 
-    @cmdutils.register(instance='command-dispatcher', scope='window',
-                       maxsplit=0)
-    @cmdutils.argument('index', completion=miscmodels.tabs)
-    @cmdutils.argument('count', value=cmdutils.Value.count)
+    @cmdutils.register(instance="command-dispatcher", scope="window", maxsplit=0)
+    @cmdutils.argument("index", completion=miscmodels.tabs)
+    @cmdutils.argument("count", value=cmdutils.Value.count)
     def tab_select(self, index=None, count=None):
         """Select tab by index or url/title best match.
 
@@ -1036,7 +1093,7 @@ class CommandDispatcher:
             count: The tab index to focus, starting with 1.
         """
         if count is None and index is None:
-            self.openurl('qute://tabs/', tab=True)
+            self.openurl("qute://tabs/", tab=True)
             return
 
         if count is not None:
@@ -1048,12 +1105,16 @@ class CommandDispatcher:
         mainwindow.raise_window(window)
         tabbed_browser.widget.setCurrentWidget(tab)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
-    @cmdutils.argument('index', choices=['last', 'stack-next', 'stack-prev'],
-                       completion=miscmodels.tab_focus)
-    @cmdutils.argument('count', value=cmdutils.Value.count)
-    def tab_focus(self, index: Union[str, int] = None,
-                  count: int = None, no_last: bool = False) -> None:
+    @cmdutils.register(instance="command-dispatcher", scope="window")
+    @cmdutils.argument(
+        "index",
+        choices=["last", "stack-next", "stack-prev"],
+        completion=miscmodels.tab_focus,
+    )
+    @cmdutils.argument("count", value=cmdutils.Value.count)
+    def tab_focus(
+        self, index: Union[str, int] = None, count: int = None, no_last: bool = False
+    ) -> None:
         """Select the tab given as argument/[count].
 
         If neither count nor index are given, it behaves like tab-next.
@@ -1070,14 +1131,14 @@ class CommandDispatcher:
         """
         index = count if count is not None else index
 
-        if index in {'last', 'stack-next', 'stack-prev'}:
+        if index in {"last", "stack-next", "stack-prev"}:
             assert isinstance(index, str)
             self._tab_focus_stack(index)
             return
         elif index is None:
             message.warning(
-                "Using :tab-focus without count is deprecated, "
-                "use :tab-next instead.")
+                "Using :tab-focus without count is deprecated, use :tab-next instead."
+            )
             self.tab_next()
             return
 
@@ -1087,14 +1148,13 @@ class CommandDispatcher:
             index = self._count() + index + 1
 
         if not no_last and index == self._current_index() + 1:
-            self._tab_focus_stack('last', show_error=False)
+            self._tab_focus_stack("last", show_error=False)
             return
 
         if 1 <= index <= self._count():
             self._set_current_index(index - 1)
         else:
-            raise cmdutils.CommandError("There's no tab with index {}!".format(
-                index))
+            raise cmdutils.CommandError("There's no tab with index {}!".format(index))
 
     @cmdutils.register(instance="command-dispatcher", scope="window")
     @cmdutils.argument("index", choices=["+", "-", "start", "end"])
@@ -1140,20 +1200,33 @@ class CommandDispatcher:
                 new_idx = 0
 
         if not 0 <= new_idx < self._count():
-            raise cmdutils.CommandError("Can't move tab to position {}!"
-                                        .format(new_idx + 1))
+            raise cmdutils.CommandError(
+                "Can't move tab to position {}!".format(new_idx + 1)
+            )
 
         cur_idx = self._current_index()
-        cmdutils.check_overflow(cur_idx, 'int')
-        cmdutils.check_overflow(new_idx, 'int')
+        cmdutils.check_overflow(cur_idx, "int")
+        cmdutils.check_overflow(new_idx, "int")
         self._tabbed_browser.widget.tabBar().moveTab(cur_idx, new_idx)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window',
-                       maxsplit=0, no_replace_variables=True)
-    @cmdutils.argument('count', value=cmdutils.Value.count)
-    @cmdutils.argument('output_messages', flag='m')
-    def spawn(self, cmdline, userscript=False, verbose=False,
-              output=False, output_messages=False, detach=False, count=None):
+    @cmdutils.register(
+        instance="command-dispatcher",
+        scope="window",
+        maxsplit=0,
+        no_replace_variables=True,
+    )
+    @cmdutils.argument("count", value=cmdutils.Value.count)
+    @cmdutils.argument("output_messages", flag="m")
+    def spawn(
+        self,
+        cmdline,
+        userscript=False,
+        verbose=False,
+        output=False,
+        output_messages=False,
+        detach=False,
+        count=None,
+    ):
         """Spawn an external command.
 
         Note that the command is *not* run in a shell, so things like `$VAR` or
@@ -1174,29 +1247,30 @@ class CommandDispatcher:
             cmdline: The commandline to execute.
             count: Given to userscripts as $QUTE_COUNT.
         """
-        cmdutils.check_exclusive((userscript, detach), 'ud')
+        cmdutils.check_exclusive((userscript, detach), "ud")
         try:
             cmd, *args = shlex.split(cmdline)
         except ValueError as e:
-            raise cmdutils.CommandError("Error while splitting command: "
-                                        "{}".format(e))
+            raise cmdutils.CommandError("Error while splitting command: {}".format(e))
 
         args = runners.replace_variables(self._win_id, args)
 
-        log.procs.debug("Executing {} with args {}, userscript={}".format(
-            cmd, args, userscript))
+        log.procs.debug(
+            "Executing {} with args {}, userscript={}".format(cmd, args, userscript)
+        )
 
         def _on_proc_finished(proc):
             if output:
-                tb = objreg.get('tabbed-browser', scope='window',
-                                window='last-focused')
-                tb.load_url(QUrl(f'qute://process/{proc.pid}'), newtab=True)
+                tb = objreg.get("tabbed-browser", scope="window", window="last-focused")
+                tb.load_url(QUrl(f"qute://process/{proc.pid}"), newtab=True)
 
         if userscript:
+
             def _selection_callback(s):
                 try:
                     runner = self._run_userscript(
-                        s, cmd, args, verbose, output_messages, count)
+                        s, cmd, args, verbose, output_messages, count
+                    )
                     runner.finished.connect(_on_proc_finished)
                 except cmdutils.CommandError as e:
                     message.error(str(e))
@@ -1210,19 +1284,18 @@ class CommandDispatcher:
             caret.selection(callback=_selection_callback)
         else:
             cmd = os.path.expanduser(cmd)
-            proc = guiprocess.GUIProcess(what='command', verbose=verbose,
-                                         output_messages=output_messages)
+            proc = guiprocess.GUIProcess(
+                what="command", verbose=verbose, output_messages=output_messages
+            )
             if detach:
                 ok = proc.start_detached(cmd, args)
                 if not ok:
-                    message.info("Hint: Try without --detach for a more "
-                                 "detailed error")
+                    message.info("Hint: Try without --detach for a more detailed error")
             else:
                 proc.start(cmd, args)
             proc.finished.connect(functools.partial(_on_proc_finished, proc))
 
-    def _run_userscript(self, selection, cmd, args, verbose, output_messages,
-                        count):
+    def _run_userscript(self, selection, cmd, args, verbose, output_messages, count):
         """Run a userscript given as argument.
 
         Args:
@@ -1233,17 +1306,17 @@ class CommandDispatcher:
             count: Exposed to the userscript.
         """
         env = {
-            'QUTE_MODE': 'command',
-            'QUTE_SELECTED_TEXT': selection,
+            "QUTE_MODE": "command",
+            "QUTE_SELECTED_TEXT": selection,
         }
 
         if count is not None:
-            env['QUTE_COUNT'] = str(count)
+            env["QUTE_COUNT"] = str(count)
 
         idx = self._tabbed_browser.widget.currentIndex()
         if idx != -1:
-            env['QUTE_TAB_INDEX'] = str(idx + 1)
-            env['QUTE_TITLE'] = self._tabbed_browser.widget.page_title(idx)
+            env["QUTE_TAB_INDEX"] = str(idx + 1)
+            env["QUTE_TITLE"] = self._tabbed_browser.widget.page_title(idx)
 
         tab = self._tabbed_browser.widget.currentWidget()
         if tab is None:
@@ -1254,33 +1327,38 @@ class CommandDispatcher:
         except qtutils.QtValueError:
             pass
         else:
-            env['QUTE_URL'] = url.toString(QUrl.ComponentFormattingOption.FullyEncoded)
+            env["QUTE_URL"] = url.toString(QUrl.ComponentFormattingOption.FullyEncoded)
 
         try:
             runner = userscripts.run_async(
-                tab, cmd, *args, win_id=self._win_id, env=env, verbose=verbose,
-                output_messages=output_messages)
+                tab,
+                cmd,
+                *args,
+                win_id=self._win_id,
+                env=env,
+                verbose=verbose,
+                output_messages=output_messages,
+            )
         except userscripts.Error as e:
             raise cmdutils.CommandError(e)
         return runner
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
+    @cmdutils.register(instance="command-dispatcher", scope="window")
     def quickmarks_reload(self):
         """Reload quickmarks from disk."""
-        quickmark_manager = objreg.get('quickmark-manager')
+        quickmark_manager = objreg.get("quickmark-manager")
         quickmark_manager.reload()
 
         message.info("Quickmarks reloaded.")
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
+    @cmdutils.register(instance="command-dispatcher", scope="window")
     def quickmark_save(self):
         """Save the current page as a quickmark."""
-        quickmark_manager = objreg.get('quickmark-manager')
+        quickmark_manager = objreg.get("quickmark-manager")
         quickmark_manager.prompt_save(self._current_url())
 
-    @cmdutils.register(instance='command-dispatcher', scope='window',
-                       maxsplit=0)
-    @cmdutils.argument('name', completion=miscmodels.quickmark)
+    @cmdutils.register(instance="command-dispatcher", scope="window", maxsplit=0)
+    @cmdutils.argument("name", completion=miscmodels.quickmark)
     def quickmark_load(self, name, tab=False, bg=False, window=False):
         """Load a quickmark.
 
@@ -1291,14 +1369,13 @@ class CommandDispatcher:
             window: Load the quickmark in a new window.
         """
         try:
-            url = objreg.get('quickmark-manager').get(name)
+            url = objreg.get("quickmark-manager").get(name)
         except urlmarks.Error as e:
             raise cmdutils.CommandError(str(e))
         self._open(url, tab, bg, window)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window',
-                       maxsplit=0)
-    @cmdutils.argument('name', completion=miscmodels.quickmark)
+    @cmdutils.register(instance="command-dispatcher", scope="window", maxsplit=0)
+    @cmdutils.argument("name", completion=miscmodels.quickmark)
     def quickmark_del(self, name=None, all_=False):
         """Delete a quickmark.
 
@@ -1308,7 +1385,7 @@ class CommandDispatcher:
                   if there are more than one).
             all_: Delete all quickmarks.
         """
-        quickmark_manager = objreg.get('quickmark-manager')
+        quickmark_manager = objreg.get("quickmark-manager")
 
         if all_:
             if name is not None:
@@ -1327,10 +1404,9 @@ class CommandDispatcher:
         try:
             quickmark_manager.delete(name)
         except KeyError:
-            raise cmdutils.CommandError("Quickmark '{}' not found!"
-                                        .format(name))
+            raise cmdutils.CommandError("Quickmark '{}' not found!".format(name))
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
+    @cmdutils.register(instance="command-dispatcher", scope="window")
     def bookmark_add(self, url=None, title=None, toggle=False):
         """Save the current page as a bookmark, or a specific url.
 
@@ -1350,9 +1426,10 @@ class CommandDispatcher:
                     already exists.
         """
         if url and not title:
-            raise cmdutils.CommandError('Title must be provided if url has '
-                                        'been provided')
-        bookmark_manager = objreg.get('bookmark-manager')
+            raise cmdutils.CommandError(
+                "Title must be provided if url has been provided"
+            )
+        bookmark_manager = objreg.get("bookmark-manager")
         if not url:
             url = self._current_url()
         else:
@@ -1369,11 +1446,9 @@ class CommandDispatcher:
         msg = "Bookmarked {}" if was_added else "Removed bookmark {}"
         message.info(msg.format(url.toDisplayString()))
 
-    @cmdutils.register(instance='command-dispatcher', scope='window',
-                       maxsplit=0)
-    @cmdutils.argument('url', completion=miscmodels.bookmark)
-    def bookmark_load(self, url, tab=False, bg=False, window=False,
-                      delete=False):
+    @cmdutils.register(instance="command-dispatcher", scope="window", maxsplit=0)
+    @cmdutils.argument("url", completion=miscmodels.bookmark)
+    def bookmark_load(self, url, tab=False, bg=False, window=False, delete=False):
         """Load a bookmark.
 
         Args:
@@ -1391,9 +1466,8 @@ class CommandDispatcher:
         if delete:
             self.bookmark_del(url)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window',
-                       maxsplit=0)
-    @cmdutils.argument('url', completion=miscmodels.bookmark)
+    @cmdutils.register(instance="command-dispatcher", scope="window", maxsplit=0)
+    @cmdutils.argument("url", completion=miscmodels.bookmark)
     def bookmark_del(self, url=None, all_=False):
         """Delete a bookmark.
 
@@ -1402,7 +1476,7 @@ class CommandDispatcher:
                  current page's url.
             all_: If given, delete all bookmarks.
         """
-        bookmark_manager = objreg.get('bookmark-manager')
+        bookmark_manager = objreg.get("bookmark-manager")
         if all_:
             if url is not None:
                 raise cmdutils.CommandError("Cannot specify url and --all")
@@ -1411,8 +1485,10 @@ class CommandDispatcher:
             return
 
         if url is None:
-            url = self._current_url().toString(QUrl.UrlFormattingOption.RemovePassword |
-                                               QUrl.ComponentFormattingOption.FullyEncoded)
+            url = self._current_url().toString(
+                QUrl.UrlFormattingOption.RemovePassword
+                | QUrl.ComponentFormattingOption.FullyEncoded
+            )
 
         try:
             bookmark_manager.delete(url)
@@ -1420,7 +1496,7 @@ class CommandDispatcher:
             raise cmdutils.CommandError("Bookmark '{}' not found!".format(url))
         message.info("Removed bookmark {}".format(url))
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
+    @cmdutils.register(instance="command-dispatcher", scope="window")
     def bookmark_list(self, jump=False, tab=True, bg=False, window=False):
         """Show all bookmarks/quickmarks.
 
@@ -1430,20 +1506,20 @@ class CommandDispatcher:
             window: Open in a new window.
             jump: Jump to the "bookmarks" header.
         """
-        url = QUrl('qute://bookmarks/')
+        url = QUrl("qute://bookmarks/")
         if jump:
-            url.setFragment('bookmarks')
+            url.setFragment("bookmarks")
         self._open(url, tab, bg, window)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
+    @cmdutils.register(instance="command-dispatcher", scope="window")
     def bookmarks_reload(self):
         """Reload bookmarks from disk."""
-        bookmark_manager = objreg.get('bookmark-manager')
+        bookmark_manager = objreg.get("bookmark-manager")
         bookmark_manager.reload()
 
         message.info("Bookmarks reloaded.")
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
+    @cmdutils.register(instance="command-dispatcher", scope="window")
     def download(self, url=None, *, mhtml_=False, dest=None):
         """Download a given URL, or current page if no URL given.
 
@@ -1453,7 +1529,7 @@ class CommandDispatcher:
             mhtml_: Download the current page and all assets as mhtml file.
         """
         # FIXME:qtwebengine do this with the QtWebEngine download manager?
-        download_manager = objreg.get('qtnetwork-download-manager')
+        download_manager = objreg.get("qtnetwork-download-manager")
         target = None
         if dest is not None:
             dest = downloads.transform_path(dest)
@@ -1465,16 +1541,16 @@ class CommandDispatcher:
 
         if url:
             if mhtml_:
-                raise cmdutils.CommandError("Can only download the current "
-                                            "page as mhtml.")
+                raise cmdutils.CommandError(
+                    "Can only download the current page as mhtml."
+                )
             url = QUrl.fromUserInput(url)
             urlutils.raise_cmdexc_if_invalid(url)
             download_manager.get(url, target=target)
         elif mhtml_:
             tab = self._current_widget()
             if tab.backend == usertypes.Backend.QtWebEngine:
-                webengine_download_manager = objreg.get(
-                    'webengine-download-manager')
+                webengine_download_manager = objreg.get("webengine-download-manager")
                 try:
                     webengine_download_manager.get_mhtml(tab, target)
                 except browsertab.UnsupportedOperationError as e:
@@ -1489,13 +1565,10 @@ class CommandDispatcher:
             )
 
             download_manager.get(
-                self._current_url(),
-                qnam=qnam,
-                target=target,
-                suggested_fn=suggested_fn
+                self._current_url(), qnam=qnam, target=target, suggested_fn=suggested_fn
             )
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
+    @cmdutils.register(instance="command-dispatcher", scope="window")
     def view_source(self, edit=False, pygments=False):
         """Show the source of the current page in a new tab.
 
@@ -1514,7 +1587,7 @@ class CommandDispatcher:
             message.error(str(e))
             return
 
-        if current_url.scheme() == 'view-source' or tab.data.viewing_source:
+        if current_url.scheme() == "view-source" or tab.data.viewing_source:
             raise cmdutils.CommandError("Already viewing source!")
 
         if edit:
@@ -1523,7 +1596,7 @@ class CommandDispatcher:
         else:
             tab.action.show_source(pygments)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
+    @cmdutils.register(instance="command-dispatcher", scope="window")
     def history(self, tab=True, bg=False, window=False):
         """Show browsing history.
 
@@ -1532,12 +1605,11 @@ class CommandDispatcher:
             bg: Open in a background tab.
             window: Open in a new window.
         """
-        url = QUrl('qute://history/')
+        url = QUrl("qute://history/")
         self._open(url, tab, bg, window)
 
-    @cmdutils.register(instance='command-dispatcher', name='help',
-                       scope='window')
-    @cmdutils.argument('topic', completion=miscmodels.helptopic)
+    @cmdutils.register(instance="command-dispatcher", name="help", scope="window")
+    @cmdutils.argument("topic", completion=miscmodels.helptopic)
     def show_help(self, tab=False, bg=False, window=False, topic=None):
         r"""Show help about a command or setting.
 
@@ -1551,30 +1623,38 @@ class CommandDispatcher:
                    - __section__.__option__ for settings.
         """
         if topic is None:
-            path = 'index.html'
-        elif topic.startswith(':'):
+            path = "index.html"
+        elif topic.startswith(":"):
             command = topic[1:]
             if command not in objects.commands:
-                raise cmdutils.CommandError("Invalid command {}!".format(
-                    command))
+                raise cmdutils.CommandError("Invalid command {}!".format(command))
 
             deprecated = objects.commands[command].deprecated
             if deprecated:
                 raise cmdutils.CommandError(
-                    "{} is deprecated - {}".format(command, deprecated))
+                    "{} is deprecated - {}".format(command, deprecated)
+                )
 
-            path = 'commands.html#{}'.format(command)
+            path = "commands.html#{}".format(command)
         elif topic in configdata.DATA:
-            path = 'settings.html#{}'.format(topic)
+            path = "settings.html#{}".format(topic)
         else:
             raise cmdutils.CommandError("Invalid help topic {}!".format(topic))
-        url = QUrl('qute://help/{}'.format(path))
+        url = QUrl("qute://help/{}".format(path))
         self._open(url, tab, bg, window)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
-    @cmdutils.argument('logfilter', flag='f')
-    def messages(self, level='info', *, plain=False, tab=False, bg=False,
-                 window=False, logfilter=None):
+    @cmdutils.register(instance="command-dispatcher", scope="window")
+    @cmdutils.argument("logfilter", flag="f")
+    def messages(
+        self,
+        level="info",
+        *,
+        plain=False,
+        tab=False,
+        bg=False,
+        window=False,
+        logfilter=None,
+    ):
         """Show a log of past messages.
 
         Args:
@@ -1592,18 +1672,18 @@ class CommandDispatcher:
             raise cmdutils.CommandError("Invalid log level {}!".format(level))
 
         query = QUrlQuery()
-        query.addQueryItem('level', level)
+        query.addQueryItem("level", level)
         if plain:
-            query.addQueryItem('plain', cast(str, None))
+            query.addQueryItem("plain", cast(str, None))
 
         if logfilter:
             try:
                 log.LogFilter.parse(logfilter)
             except log.InvalidLogFilterError as e:
                 raise cmdutils.CommandError(e)
-            query.addQueryItem('logfilter', logfilter)
+            query.addQueryItem("logfilter", logfilter)
 
-        url = QUrl('qute://log')
+        url = QUrl("qute://log")
         url.setQuery(query)
 
         self._open(url, tab, bg, window)
@@ -1626,13 +1706,13 @@ class CommandDispatcher:
         caret_position = elem.caret_position()
 
         ed = editor.ExternalEditor(watch=True, parent=self._tabbed_browser)
-        ed.file_updated.connect(functools.partial(
-            self.on_file_updated, ed, elem))
-        ed.editing_finished.connect(lambda: mainwindow.raise_window(
-            objreg.last_focused_window(), alert=False))
+        ed.file_updated.connect(functools.partial(self.on_file_updated, ed, elem))
+        ed.editing_finished.connect(
+            lambda: mainwindow.raise_window(objreg.last_focused_window(), alert=False)
+        )
         ed.edit(text, caret_position)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
+    @cmdutils.register(instance="command-dispatcher", scope="window")
     def edit_text(self):
         """Open an external editor with the currently selected form field.
 
@@ -1657,7 +1737,7 @@ class CommandDispatcher:
             # Kick off js handlers to trick them into thinking there was input.
             elem.dispatch_event("input", bubbles=True)
         except webelem.OrphanedError:
-            message.error('Edited element vanished')
+            message.error("Edited element vanished")
             ed.backup()
         except webelem.Error as e:
             message.error(str(e))
@@ -1670,8 +1750,7 @@ class CommandDispatcher:
             found: Whether the text was found.
         """
         if not found:
-            message.warning(f"Text '{text}' not found on page!",
-                            replace='find-in-page')
+            message.warning(f"Text '{text}' not found on page!", replace="find-in-page")
 
     def _search_navigation_cb(self, result):
         """Callback called from :search-prev/next."""
@@ -1684,19 +1763,14 @@ class CommandDispatcher:
             return
 
         messages = {
-            browsertab.SearchNavigationResult.wrap_prevented_bottom:
-                "Search hit BOTTOM",
-            browsertab.SearchNavigationResult.wrap_prevented_top:
-                "Search hit TOP",
-            browsertab.SearchNavigationResult.wrapped_bottom:
-                "Search hit BOTTOM, continuing at TOP",
-            browsertab.SearchNavigationResult.wrapped_top:
-                "Search hit TOP, continuing at BOTTOM",
+            browsertab.SearchNavigationResult.wrap_prevented_bottom: "Search hit BOTTOM",
+            browsertab.SearchNavigationResult.wrap_prevented_top: "Search hit TOP",
+            browsertab.SearchNavigationResult.wrapped_bottom: "Search hit BOTTOM, continuing at TOP",
+            browsertab.SearchNavigationResult.wrapped_top: "Search hit TOP, continuing at BOTTOM",
         }
         message.info(messages[result], replace="search-hit-msg")
 
-    @cmdutils.register(instance='command-dispatcher', scope='window',
-                       maxsplit=0)
+    @cmdutils.register(instance="command-dispatcher", scope="window", maxsplit=0)
     def search(self, text="", reverse=False):
         """Search for a text on the current page. With no text, clear results.
 
@@ -1712,8 +1786,8 @@ class CommandDispatcher:
             return
 
         options = {
-            'ignore_case': config.val.search.ignore_case,
-            'reverse': reverse,
+            "ignore_case": config.val.search.ignore_case,
+            "reverse": reverse,
         }
 
         self._tabbed_browser.search_text = text
@@ -1748,8 +1822,8 @@ class CommandDispatcher:
             method(wrap=wrap)
         method(callback=self._search_navigation_cb, wrap=wrap)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
-    @cmdutils.argument('count', value=cmdutils.Value.count)
+    @cmdutils.register(instance="command-dispatcher", scope="window")
+    @cmdutils.argument("count", value=cmdutils.Value.count)
     def search_next(self, count=1):
         """Continue the search to the ([count]th) next term.
 
@@ -1759,8 +1833,8 @@ class CommandDispatcher:
         tab = self._current_widget()
         self._search_prev_next(count, tab, tab.search.next_result)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
-    @cmdutils.argument('count', value=cmdutils.Value.count)
+    @cmdutils.register(instance="command-dispatcher", scope="window")
+    @cmdutils.argument("count", value=cmdutils.Value.count)
     def search_prev(self, count=1):
         """Continue the search to the ([count]th) previous term.
 
@@ -1778,24 +1852,28 @@ class CommandDispatcher:
             # BrowserPage.javaScriptConsoleMessage(), but
             # distinguishing between :jseval errors and errors from the
             # webpage is not trivial...
-            message.info('No output or error')
+            message.info("No output or error")
         else:
             # The output can be a string, number, dict, array, etc. But
             # *don't* output too much data, as this will make
             # qutebrowser hang
             out = str(out)
             if len(out) > 5000:
-                out = out[:5000] + ' [...trimmed...]'
+                out = out[:5000] + " [...trimmed...]"
             message.info(out)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window',
-                       maxsplit=0, no_cmd_split=True)
-    def jseval(self, js_code: str,
-               file: bool = False,
-               url: bool = False,
-               quiet: bool = False,
-               *,
-               world: Union[usertypes.JsWorld, int] = None) -> None:
+    @cmdutils.register(
+        instance="command-dispatcher", scope="window", maxsplit=0, no_cmd_split=True
+    )
+    def jseval(
+        self,
+        js_code: str,
+        file: bool = False,
+        url: bool = False,
+        quiet: bool = False,
+        *,
+        world: Union[usertypes.JsWorld, int] = None,
+    ) -> None:
         """Evaluate a JavaScript string.
 
         Args:
@@ -1817,7 +1895,7 @@ class CommandDispatcher:
                       - `user` (currently unused)
                       - `jseval` (used for this command by default)
         """
-        cmdutils.check_exclusive((file, url), 'fu')
+        cmdutils.check_exclusive((file, url), "fu")
 
         if world is None:
             world = usertypes.JsWorld.jseval
@@ -1826,10 +1904,10 @@ class CommandDispatcher:
         if file:
             path = os.path.expanduser(js_code)
             if not os.path.isabs(path):
-                path = os.path.join(standarddir.data(), 'js', path)
+                path = os.path.join(standarddir.data(), "js", path)
 
             try:
-                with open(path, 'r', encoding='utf-8') as f:
+                with open(path, "r", encoding="utf-8") as f:
                     js_code = f.read()
             except OSError as e:
                 raise cmdutils.CommandError(str(e))
@@ -1845,7 +1923,7 @@ class CommandDispatcher:
         except browsertab.WebTabError as e:
             raise cmdutils.CommandError(str(e))
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
+    @cmdutils.register(instance="command-dispatcher", scope="window")
     def fake_key(self, keystring, global_=False):
         """Send a fake keypress or key string to the website or qutebrowser.
 
@@ -1877,15 +1955,20 @@ class CommandDispatcher:
                 tab.send_event(press_event)
                 tab.send_event(release_event)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window',
-                       debug=True, backend=usertypes.Backend.QtWebKit)
+    @cmdutils.register(
+        instance="command-dispatcher",
+        scope="window",
+        debug=True,
+        backend=usertypes.Backend.QtWebKit,
+    )
     def debug_clear_ssl_errors(self):
         """Clear remembered SSL error answers."""
         self._current_widget().private_api.clear_ssl_errors()
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
-    def edit_url(self, url=None, bg=False, tab=False, window=False,
-                 private=False, related=False):
+    @cmdutils.register(instance="command-dispatcher", scope="window")
+    def edit_url(
+        self, url=None, bg=False, tab=False, window=False, private=False, related=False
+    ):
         """Navigate to a url formed in an external editor.
 
         The editor which should be launched can be configured via the
@@ -1900,20 +1983,28 @@ class CommandDispatcher:
             related: If opening a new tab, position the tab as related to the
                      current one (like clicking on a link).
         """
-        cmdutils.check_exclusive((tab, bg, window), 'tbw')
+        cmdutils.check_exclusive((tab, bg, window), "tbw")
 
         old_url = self._current_url().toString()
 
         ed = editor.ExternalEditor(self._tabbed_browser)
 
         # Passthrough for openurl args (e.g. -t, -b, -w)
-        ed.file_updated.connect(functools.partial(
-            self._open_if_changed, old_url=old_url, bg=bg, tab=tab,
-            window=window, private=private, related=related))
+        ed.file_updated.connect(
+            functools.partial(
+                self._open_if_changed,
+                old_url=old_url,
+                bg=bg,
+                tab=tab,
+                window=window,
+                private=private,
+                related=related,
+            )
+        )
 
         ed.edit(url or old_url)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
+    @cmdutils.register(instance="command-dispatcher", scope="window")
     def set_mark(self, key):
         """Set a mark at the current scroll position in the current tab.
 
@@ -1922,7 +2013,7 @@ class CommandDispatcher:
         """
         self._tabbed_browser.set_mark(key)
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
+    @cmdutils.register(instance="command-dispatcher", scope="window")
     def jump_mark(self, key):
         """Jump to the mark named by `key`.
 
@@ -1931,8 +2022,16 @@ class CommandDispatcher:
         """
         self._tabbed_browser.jump_mark(key)
 
-    def _open_if_changed(self, url=None, old_url=None, bg=False, tab=False,
-                         window=False, private=False, related=False):
+    def _open_if_changed(
+        self,
+        url=None,
+        old_url=None,
+        bg=False,
+        tab=False,
+        window=False,
+        private=False,
+        related=False,
+    ):
         """Open a URL unless it's already open in the tab.
 
         Args:
@@ -1946,10 +2045,11 @@ class CommandDispatcher:
                      current one (like clicking on a link).
         """
         if bg or tab or window or private or related or url != old_url:
-            self.openurl(url=url, bg=bg, tab=tab, window=window,
-                         private=private, related=related)
+            self.openurl(
+                url=url, bg=bg, tab=tab, window=window, private=private, related=related
+            )
 
-    @cmdutils.register(instance='command-dispatcher', scope='window')
+    @cmdutils.register(instance="command-dispatcher", scope="window")
     def fullscreen(self, leave=False, enter=False):
         """Toggle fullscreen mode.
 
@@ -1971,9 +2071,16 @@ class CommandDispatcher:
         if not window.isFullScreen():
             window.state_before_fullscreen = window.windowState()
         if enter:
-            window.setWindowState(window.windowState() | Qt.WindowState.WindowFullScreen)
+            window.setWindowState(
+                window.windowState() | Qt.WindowState.WindowFullScreen
+            )
         else:
-            window.setWindowState(window.windowState() ^ Qt.WindowState.WindowFullScreen)
+            window.setWindowState(
+                window.windowState() ^ Qt.WindowState.WindowFullScreen
+            )
 
-        log.misc.debug('state before fullscreen: {}'.format(
-            debug.qflags_key(Qt, window.state_before_fullscreen)))
+        log.misc.debug(
+            "state before fullscreen: {}".format(
+                debug.qflags_key(Qt, window.state_before_fullscreen)
+            )
+        )

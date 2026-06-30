@@ -21,11 +21,10 @@ from qutebrowser.utils import utils, log, usertypes, message, qtutils
 from qutebrowser.misc import objects, sql
 
 
-web_history = cast('WebHistory', None)
+web_history = cast("WebHistory", None)
 
 
 class HistoryProgress:
-
     """Progress dialog for history imports/conversions.
 
     This makes WebHistory simpler as it can call methods of this class even
@@ -77,20 +76,25 @@ class HistoryProgress:
 
 
 class CompletionMetaInfo(sql.SqlTable):
-
     """Table containing meta-information for the completion."""
 
     KEYS = {
-        'excluded_patterns': '',
-        'force_rebuild': False,
+        "excluded_patterns": "",
+        "force_rebuild": False,
     }
 
-    def __init__(self, database: sql.Database,
-                 parent: Optional[QObject] = None) -> None:
-        self._fields = ['key', 'value']
-        self._constraints = {'key': 'PRIMARY KEY'}
-        super().__init__(database, "CompletionMetaInfo", self._fields,
-                         constraints=self._constraints, parent=parent)
+    def __init__(
+        self, database: sql.Database, parent: Optional[QObject] = None
+    ) -> None:
+        self._fields = ["key", "value"]
+        self._constraints = {"key": "PRIMARY KEY"}
+        super().__init__(
+            database,
+            "CompletionMetaInfo",
+            self._fields,
+            constraints=self._constraints,
+            parent=parent,
+        )
 
         if database.user_version_changed():
             self._init_default_values()
@@ -115,36 +119,42 @@ class CompletionMetaInfo(sql.SqlTable):
 
     def __contains__(self, key):
         self._check_key(key)
-        query = self.contains_query('key')
+        query = self.contains_query("key")
         return query.run(val=key).value()
 
     def __getitem__(self, key):
         self._check_key(key)
-        query = self.database.query('SELECT value FROM CompletionMetaInfo '
-                                    'WHERE key = :key')
+        query = self.database.query(
+            "SELECT value FROM CompletionMetaInfo WHERE key = :key"
+        )
         return query.run(key=key).value()
 
     def __setitem__(self, key, value):
         self._check_key(key)
-        self.insert({'key': key, 'value': value}, replace=True)
+        self.insert({"key": key, "value": value}, replace=True)
 
 
 class CompletionHistory(sql.SqlTable):
-
     """History which only has the newest entry for each URL."""
 
-    def __init__(self, database: sql.Database,
-                 parent: Optional[QObject] = None) -> None:
-        super().__init__(database, "CompletionHistory", ['url', 'title', 'last_atime'],
-                         constraints={'url': 'PRIMARY KEY',
-                                      'title': 'NOT NULL',
-                                      'last_atime': 'NOT NULL'},
-                         parent=parent)
-        self.create_index('CompletionHistoryAtimeIndex', 'last_atime')
+    def __init__(
+        self, database: sql.Database, parent: Optional[QObject] = None
+    ) -> None:
+        super().__init__(
+            database,
+            "CompletionHistory",
+            ["url", "title", "last_atime"],
+            constraints={
+                "url": "PRIMARY KEY",
+                "title": "NOT NULL",
+                "last_atime": "NOT NULL",
+            },
+            parent=parent,
+        )
+        self.create_index("CompletionHistoryAtimeIndex", "last_atime")
 
 
 class WebHistory(sql.SqlTable):
-
     """The global history of visited pages.
 
     Attributes:
@@ -158,14 +168,24 @@ class WebHistory(sql.SqlTable):
     # one url cleared
     url_cleared = pyqtSignal(QUrl)
 
-    def __init__(self, database: sql.Database, progress: HistoryProgress,
-                 parent: Optional[QObject] = None) -> None:
-        super().__init__(database, "History", ['url', 'title', 'atime', 'redirect'],
-                         constraints={'url': 'NOT NULL',
-                                      'title': 'NOT NULL',
-                                      'atime': 'NOT NULL',
-                                      'redirect': 'NOT NULL'},
-                         parent=parent)
+    def __init__(
+        self,
+        database: sql.Database,
+        progress: HistoryProgress,
+        parent: Optional[QObject] = None,
+    ) -> None:
+        super().__init__(
+            database,
+            "History",
+            ["url", "title", "atime", "redirect"],
+            constraints={
+                "url": "NOT NULL",
+                "title": "NOT NULL",
+                "atime": "NOT NULL",
+                "redirect": "NOT NULL",
+            },
+            parent=parent,
+        )
         self._progress = progress
         # Store the last saved url to avoid duplicate immediate saves.
         self._last_url = None
@@ -174,12 +194,13 @@ class WebHistory(sql.SqlTable):
         self.metainfo = CompletionMetaInfo(database, parent=self)
 
         try:
-            rebuild_completion = self.metainfo['force_rebuild']
+            rebuild_completion = self.metainfo["force_rebuild"]
         except sql.BugError:  # pragma: no cover
-            log.sql.warning("Failed to access meta info, trying to recover...",
-                            exc_info=True)
+            log.sql.warning(
+                "Failed to access meta info, trying to recover...", exc_info=True
+            )
             self.metainfo.try_recover()
-            rebuild_completion = self.metainfo['force_rebuild']
+            rebuild_completion = self.metainfo["force_rebuild"]
 
         if self.database.user_version_changed():
             with self.database.transaction():
@@ -195,11 +216,11 @@ class WebHistory(sql.SqlTable):
                 self.database.upgrade_user_version()
 
         # Get a string of all patterns
-        patterns = config.instance.get_str('completion.web_history.exclude')
+        patterns = config.instance.get_str("completion.web_history.exclude")
 
         # If patterns changed, update them in database and rebuild completion
-        if self.metainfo['excluded_patterns'] != patterns:
-            self.metainfo['excluded_patterns'] = patterns
+        if self.metainfo["excluded_patterns"] != patterns:
+            self.metainfo["excluded_patterns"] = patterns
             rebuild_completion = True
 
         if rebuild_completion and self:
@@ -207,22 +228,26 @@ class WebHistory(sql.SqlTable):
             # cleaning it up.
             self._rebuild_completion()
 
-        self.create_index('HistoryIndex', 'url')
-        self.create_index('HistoryAtimeIndex', 'atime')
-        self._contains_query = self.contains_query('url')
-        self._between_query = self.database.query("SELECT * FROM History "
-                                                  "where not redirect "
-                                                  "and not url like 'qute://%' "
-                                                  "and atime > :earliest "
-                                                  "and atime <= :latest "
-                                                  "ORDER BY atime desc")
+        self.create_index("HistoryIndex", "url")
+        self.create_index("HistoryAtimeIndex", "atime")
+        self._contains_query = self.contains_query("url")
+        self._between_query = self.database.query(
+            "SELECT * FROM History "
+            "where not redirect "
+            "and not url like 'qute://%' "
+            "and atime > :earliest "
+            "and atime <= :latest "
+            "ORDER BY atime desc"
+        )
 
-        self._before_query = self.database.query("SELECT * FROM History "
-                                                 "where not redirect "
-                                                 "and not url like 'qute://%' "
-                                                 "and atime <= :latest "
-                                                 "ORDER BY atime desc "
-                                                 "limit :limit offset :offset")
+        self._before_query = self.database.query(
+            "SELECT * FROM History "
+            "where not redirect "
+            "and not url like 'qute://%' "
+            "and atime <= :latest "
+            "ORDER BY atime desc "
+            "limit :limit offset :offset"
+        )
 
     def __repr__(self):
         return utils.get_repr(self, length=len(self))
@@ -239,7 +264,7 @@ class WebHistory(sql.SqlTable):
 
     def _is_excluded_from_completion(self, url):
         """Check if the given URL is excluded from the completion."""
-        patterns = config.cache['completion.web_history.exclude']
+        patterns = config.cache["completion.web_history.exclude"]
         return any(pattern.matches(url) for pattern in patterns)
 
     def _is_excluded_entirely(self, url):
@@ -252,9 +277,8 @@ class WebHistory(sql.SqlTable):
         _USER_VERSION code and _cleanup_history so that older histories get cleaned up
         accordingly as well.
         """
-        return (
-            url.scheme() in {'data', 'view-source'} or
-            (url.scheme() == 'qute' and url.host() in {'back', 'pdfjs'})
+        return url.scheme() in {"data", "view-source"} or (
+            url.scheme() == "qute" and url.host() in {"back", "pdfjs", "unloaded"}
         )
 
     def _cleanup_history(self):
@@ -264,25 +288,25 @@ class WebHistory(sql.SqlTable):
         user_version.
         """
         terms = [
-            'data:%',
-            'view-source:%',
-            'qute://back%',
-            'qute://pdfjs%',
+            "data:%",
+            "view-source:%",
+            "qute://back%",
+            "qute://pdfjs%",
         ]
-        where_clause = ' OR '.join(f"url LIKE '{term}'" for term in terms)
-        q = self.database.query(f'DELETE FROM History WHERE {where_clause}')
+        where_clause = " OR ".join(f"url LIKE '{term}'" for term in terms)
+        q = self.database.query(f"DELETE FROM History WHERE {where_clause}")
         entries = q.run()
         log.sql.debug(f"Cleanup removed {entries.rows_affected()} items")
 
     def _rebuild_completion(self):
         # If this process was interrupted, make sure we trigger a rebuild again
         # at the next start.
-        self.metainfo['force_rebuild'] = True
+        self.metainfo["force_rebuild"] = True
 
         data: Mapping[str, MutableSequence[str]] = {
-            'url': [],
-            'title': [],
-            'last_atime': []
+            "url": [],
+            "title": [],
+            "last_atime": [],
         }
 
         self._progress.start(
@@ -296,9 +320,11 @@ class WebHistory(sql.SqlTable):
         QApplication.processEvents()
 
         # Select the latest entry for each url
-        q = self.database.query('SELECT url, title, max(atime) AS atime FROM History '
-                                'WHERE NOT redirect '
-                                'GROUP BY url ORDER BY atime asc')
+        q = self.database.query(
+            "SELECT url, title, max(atime) AS atime FROM History "
+            "WHERE NOT redirect "
+            "GROUP BY url ORDER BY atime asc"
+        )
         result = q.run()
         QApplication.processEvents()
         entries = list(result)
@@ -311,25 +337,25 @@ class WebHistory(sql.SqlTable):
             url = QUrl(entry.url)
             if self._is_excluded_from_completion(url):
                 continue
-            data['url'].append(self._format_completion_url(url))
-            data['title'].append(entry.title)
-            data['last_atime'].append(entry.atime)
+            data["url"].append(self._format_completion_url(url))
+            data["title"].append(entry.title)
+            data["last_atime"].append(entry.atime)
 
         self._progress.set_maximum(0)
 
         # We might have caused fragmentation - let's clean up.
-        self.database.query('VACUUM').run()
+        self.database.query("VACUUM").run()
         QApplication.processEvents()
 
         self.completion.insert_batch(data, replace=True)
         QApplication.processEvents()
 
         self._progress.finish()
-        self.metainfo['force_rebuild'] = False
+        self.metainfo["force_rebuild"] = False
 
     def get_recent(self):
         """Get the most recent history entries."""
-        return self.select(sort_by='atime', sort_order='desc', limit=100)
+        return self.select(sort_by="atime", sort_order="desc", limit=100)
 
     def entries_between(self, earliest, latest):
         """Iterate non-redirect, non-qute entries between two timestamps.
@@ -368,8 +394,8 @@ class WebHistory(sql.SqlTable):
         """
         qurl = QUrl(url)
         qtutils.ensure_valid(qurl)
-        self.delete('url', self._format_url(qurl))
-        self.completion.delete('url', self._format_completion_url(qurl))
+        self.delete("url", self._format_url(qurl))
+        self.completion.delete("url", self._format_completion_url(qurl))
         if self._last_url == url:
             self._last_url = None
         self.url_cleared.emit(qurl)
@@ -384,8 +410,7 @@ class WebHistory(sql.SqlTable):
             return
 
         no_formatting = QUrl.UrlFormattingOption(0)
-        if (requested_url.isValid() and
-                not requested_url.matches(url, no_formatting)):
+        if requested_url.isValid() and not requested_url.matches(url, no_formatting):
             # If the url of the page is different than the url of the link
             # originally clicked, save them both.
             self.add_url(requested_url, title, redirect=True)
@@ -407,28 +432,38 @@ class WebHistory(sql.SqlTable):
             log.misc.warning("Ignoring invalid URL being added to history")
             return
 
-        if 'no-sql-history' in objects.debug_flags:
+        if "no-sql-history" in objects.debug_flags:
             return
 
         atime = int(atime) if (atime is not None) else int(time.time())
 
         with self._handle_sql_errors():
-            self.insert({'url': self._format_url(url),
-                         'title': title,
-                         'atime': atime,
-                         'redirect': redirect})
+            self.insert(
+                {
+                    "url": self._format_url(url),
+                    "title": title,
+                    "atime": atime,
+                    "redirect": redirect,
+                }
+            )
 
             if redirect or self._is_excluded_from_completion(url):
                 return
 
-            self.completion.insert({
-                'url': self._format_completion_url(url),
-                'title': title,
-                'last_atime': atime
-            }, replace=True)
+            self.completion.insert(
+                {
+                    "url": self._format_completion_url(url),
+                    "title": title,
+                    "last_atime": atime,
+                },
+                replace=True,
+            )
 
     def _format_url(self, url):
-        return url.toString(QUrl.UrlFormattingOption.RemovePassword | QUrl.ComponentFormattingOption.FullyEncoded)
+        return url.toString(
+            QUrl.UrlFormattingOption.RemovePassword
+            | QUrl.ComponentFormattingOption.FullyEncoded
+        )
 
     def _format_completion_url(self, url):
         return url.toString(QUrl.UrlFormattingOption.RemovePassword)
@@ -448,8 +483,9 @@ def history_clear(force=False):
     if force:
         web_history.clear()
     else:
-        message.confirm_async(yes_action=web_history.clear,
-                              title="Clear all browsing history?")
+        message.confirm_async(
+            yes_action=web_history.clear, title="Clear all browsing history?"
+        )
 
 
 @cmdutils.register(debug=True)
@@ -461,15 +497,17 @@ def debug_dump_history(dest):
     """
     dest = os.path.expanduser(dest)
 
-    lines = (f'{int(x.atime)}{"-r" * x.redirect} {x.url} {x.title}'
-             for x in web_history.select(sort_by='atime', sort_order='asc'))
+    lines = (
+        f"{int(x.atime)}{'-r' * x.redirect} {x.url} {x.title}"
+        for x in web_history.select(sort_by="atime", sort_order="asc")
+    )
 
     try:
-        with open(dest, 'w', encoding='utf-8') as f:
-            f.write('\n'.join(lines))
+        with open(dest, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines))
         message.info(f"Dumped history to {dest}")
     except OSError as e:
-        raise cmdutils.CommandError(f'Could not write history: {e}')
+        raise cmdutils.CommandError(f"Could not write history: {e}")
 
 
 def init(db_path: pathlib.Path, parent: Optional[QObject] = None) -> None:
@@ -486,6 +524,7 @@ def init(db_path: pathlib.Path, parent: Optional[QObject] = None) -> None:
 
     if objects.backend == usertypes.Backend.QtWebKit:  # pragma: no cover
         from qutebrowser.browser.webkit import webkithistory
+
         webkithistory.init(web_history)
         return
     assert objects.backend == usertypes.Backend.QtWebEngine, objects.backend
