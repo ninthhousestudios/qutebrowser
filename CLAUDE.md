@@ -39,7 +39,7 @@ tox -e flake8,pylint,mypy-pyqt6
 
 ## Coding Conventions
 
-- Python 3.9+, supports both Qt 5.15+ and Qt 6.2+
+- Python 3.10+, supports both Qt 5.15+ and Qt 6.2+
 - Linted with flake8, pylint, mypy, vulture
 - Max cyclomatic complexity: 12
 - Config values accessed via `config.val.<setting_name>`
