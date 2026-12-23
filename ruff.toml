@@ -1,0 +1,7 @@
+# This repo is not formatted with ruff. Reformatting upstream's code makes every
+# merge from upstream conflict, so make `ruff format` a no-op here.
+# force-exclude is needed because the edit hook passes file paths explicitly.
+force-exclude = true
+
+[format]
+exclude = ["**"]
