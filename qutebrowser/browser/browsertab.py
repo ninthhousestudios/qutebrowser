@@ -1068,6 +1068,11 @@ class AbstractTab(QWidget):
         self.shutting_down.connect(functools.partial(
             setattr, self, 'pending_removal', True))
 
+        # Whether qute://unloaded is currently shown, and the session data for it
+        # if the user navigated elsewhere (but might come back).
+        self._placeholder_shown = False
+        self._left_session_data: dict | None = None
+
         self.before_load_started.connect(self._on_before_load_started)
 
     def _set_widget(self, widget: _WidgetType) -> None:
@@ -1139,9 +1144,27 @@ class AbstractTab(QWidget):
         log.webview.debug("Going to start loading: {}".format(url_string))
         self.title_changed.emit(url_string)
 
+    def _update_unloaded_state(self, url: QUrl) -> None:
+        """Keep lazy_session_data in sync when entering/leaving qute://unloaded.
+
+        Only transitions matter: Right after unloading, there can still be URL
+        changes before the placeholder is shown for the first time.
+        """
+        is_placeholder = url.scheme() == 'qute' and url.host() == 'unloaded'
+        if is_placeholder == self._placeholder_shown:
+            return
+        self._placeholder_shown = is_placeholder
+
+        if not is_placeholder:
+            self._left_session_data = self.data.lazy_session_data
+            self.data.lazy_session_data = None
+        elif self.data.lazy_session_data is None:
+            self.data.lazy_session_data = self._left_session_data
+
     @pyqtSlot(QUrl)
     def _on_url_changed(self, url: QUrl) -> None:
         """Update title when URL has changed and no title is available."""
+        self._update_unloaded_state(url)
         if url.isValid() and not self.title():
             self.title_changed.emit(url.toDisplayString())
         self.url_changed.emit(url)

@@ -125,9 +125,6 @@ Feature: Unloading and loading tabs
               url: http://localhost:*/data/title.html
       """
 
-  # FIXME: The tab is still considered unloaded after navigating, so the old page
-  # gets saved instead of the new one.
-  @xfail
   Scenario: Saving a session after navigating away from an unloaded tab
     When I open data/title.html
     And I run :tab-unload
@@ -145,7 +142,67 @@ Feature: Unloading and loading tabs
           - active: true
       """
 
+  Scenario: Loading a tab after navigating away from the placeholder
+    When I open data/title.html
+    And I run :tab-unload
+    And I wait until the placeholder is loaded
+    And I open data/hello.txt
+    And I run :tab-load
+    Then the message "Tab is already loaded" should be shown
+
+  Scenario: Unloading a tab again after navigating away from the placeholder
+    When I open data/title.html
+    And I run :tab-unload
+    And I wait until the placeholder is loaded
+    And I open data/hello.txt
+    And I run :tab-unload
+    And I wait until the placeholder is loaded
+    Then the page should contain the plaintext "/data/hello.txt"
+
+  Scenario: Going back to the placeholder and loading the tab
+    When I open data/title.html
+    And I run :tab-unload
+    And I wait until the placeholder is loaded
+    And I open data/hello.txt
+    And I run :back
+    And I wait until the placeholder is loaded
+    And I run :tab-load
+    Then data/title.html should be loaded
+
+  Scenario: Starting a download from an unloaded tab keeps it unloaded
+    When I set downloads.location.prompt to true
+    And I open data/title.html
+    And I run :tab-unload
+    And I wait until the placeholder is loaded
+    And I open data/downloads/download.bin without waiting
+    And I wait for "Asking question *" in the log
+    And I run :mode-leave
+    And I run :tab-load
+    Then data/title.html should be loaded
+
   ## session.lazy_restore
+
+  Scenario: Saving a session before loading a lazily restored tab
+    When I open data/title.html
+    And I open data/hello.txt in a new tab
+    And I run :session-save lazy
+    And I wait for the message "Saved session lazy."
+    And I set session.lazy_restore to true
+    And I run :session-load --clear lazy
+    And I wait until the placeholder is loaded
+    And I wait until data/hello.txt is loaded
+    Then the session should look like:
+      """
+      windows:
+        - tabs:
+          - history:
+            - url: about:blank
+            - active: true
+              url: http://localhost:*/data/title.html
+          - history:
+            - active: true
+              url: http://localhost:*/data/hello.txt
+      """
 
   Scenario: Restoring a session lazily
     When I open data/title.html
