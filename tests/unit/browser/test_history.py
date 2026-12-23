@@ -209,6 +209,9 @@ class TestAdd:
 
         (logging.WARNING, 'qute://pdfjs/', '', []),
         (logging.WARNING, 'a.com', 'qute://pdfjs/', []),
+
+        (logging.WARNING, 'qute://unloaded?title=x', '', []),
+        (logging.WARNING, 'a.com', 'qute://unloaded?title=x', []),
     ])
     def test_from_tab(self, web_history, caplog, mock_time,
                       level, url, req_url, expected):
